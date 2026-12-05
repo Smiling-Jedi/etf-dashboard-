@@ -1,7 +1,7 @@
 {
   "metadata": {
     "created_at": "2026-04-03",
-    "last_updated": "2026-11-27"
+    "last_updated": "2026-12-04"
   },
   "scores": [
     {
@@ -1337,6 +1337,49 @@
       "should_trade": false,
       "signal": "HOLD",
       "action": "继续持有 红利低波ETF，下周一无操作"
+    },
+    {
+      "week_date": "2026-12-04",
+      "trade_date": "2026-12-04",
+      "next_trade_date": "2026-12-07",
+      "rankings": [
+        {
+          "rank": 1,
+          "code": "159949",
+          "name": "创业板50ETF",
+          "score": 0.9145220782614062,
+          "weekly_change": -5.234657039711199
+        },
+        {
+          "rank": 2,
+          "code": "512890",
+          "name": "红利低波ETF",
+          "score": 0.45723480773447567,
+          "weekly_change": -0.1603849238171584
+        },
+        {
+          "rank": 3,
+          "code": "513100",
+          "name": "纳指ETF",
+          "score": 0.08652342425559992,
+          "weekly_change": 1.375711574952554
+        },
+        {
+          "rank": 4,
+          "code": "518880",
+          "name": "黄金ETF",
+          "score": -1.4582803102514819,
+          "weekly_change": -0.17470770057788076
+        }
+      ],
+      "holding_code": "512890",
+      "holding_score": 0.45723480773447567,
+      "top_code": "159949",
+      "top_score": 0.9145220782614062,
+      "threshold": 0.6858522116017135,
+      "should_trade": true,
+      "signal": "BUY",
+      "action": "调仓至 创业板50ETF，下周一执行调仓"
     }
   ]
 }
