@@ -206,6 +206,31 @@ def is_scoring_window():
     return weekday in (5, 6)
 
 
+def latest_data_date(etf_data):
+    """行情数据里最新一根K线的日期（YYYY-MM-DD）。"""
+    return max(df.index[-1] for df in etf_data.values()).strftime('%Y-%m-%d')
+
+
+def truncate_etf_data(etf_data, cutoff):
+    """按日期截面截断行情，用于补算某个周五收盘时的评分（不掺入周五之后的行情）。"""
+    cutoff_ts = pd.Timestamp(cutoff)
+    out = {}
+    for symbol, df in etf_data.items():
+        sub = df[df.index <= cutoff_ts]
+        if len(sub) > 0:
+            out[symbol] = sub
+    return out
+
+
+def has_week_record(scores_file, week_date):
+    """weekly_scores.json 里是否已有该周五的记录。"""
+    if not os.path.exists(scores_file):
+        return False
+    with open(scores_file, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    return any(s.get('week_date') == week_date for s in data.get('scores', []))
+
+
 def check_ledger_freshness(positions_file):
     """
     信号生成前校验账本新鲜度：trades.json 最新交易日期必须 <= positions 最后更新日。
@@ -549,19 +574,39 @@ def generate_html(etf_data=None):
     threshold = latest_week.get('threshold', 0)
     should_trade = latest_week.get('should_trade', False)
 
-    if should_trade:
+    top_code = latest_week.get('top_code', '')
+    source_code = latest_week.get('holding_code', '')
+    source_name = ETF_POOL.get(source_code, current_pos.get('name', '-'))
+    executed_switch = bool(should_trade and current_code == top_code)
+    if should_trade and current_code != top_code:
         signal_action, signal_text = "signal-buy", "BUY"
-        signal_detail = f"调仓至 <strong>{latest_week.get('top_code', '-')}</strong><br>下周一 14:50 卖出 {current_pos.get('name', '-')}，买入 {latest_week.get('top_code', '-')}"
+        signal_detail = f"调仓至 <strong>{top_code}</strong><br>下周一 14:50 卖出 {source_name}，买入 {top_code}"
+    elif executed_switch:
+        signal_action, signal_text = "signal-hold", "HOLD"
+        signal_detail = f"已按 {week_date} 信号持有 <strong>{current_pos.get('name', '-')}</strong><br>等待下周评分"
     else:
         signal_action, signal_text = "signal-hold", "HOLD"
         signal_detail = f"继续持有 <strong>{current_pos.get('name', '-')}<br>下周一无操作"
 
+    # 调仓已执行时，当前持仓就是新的第1名，得分要按第1名显示，不能再展示旧持仓的得分
+    display_holding_score = top_score if executed_switch else holding_score
+    if executed_switch:
+        threshold_label = f"阈值条件 (打分时持仓 {source_name} × 1.5)"
+    else:
+        threshold_label = "阈值条件 (×1.5)"
+
     calc_html = f"""            <div class="calc-box">
-                <div class="calc-row"><span>当前持仓得分</span><span>{holding_score:.3f}</span></div>
+                <div class="calc-row"><span>当前持仓得分</span><span>{display_holding_score:.3f}</span></div>
                 <div class="calc-row"><span>第1名得分</span><span>{top_score:.3f}</span></div>
-                <div class="calc-row"><span>阈值条件 (×1.5)</span><span>{holding_score:.3f} × 1.5 = {threshold:.3f}</span></div>
-                <div class="calc-row"><span>{top_score:.3f} {'>' if should_trade else '<'} {threshold:.3f} → {'满足' if should_trade else '不满足'}调仓条件</span><span>{'✓ 调仓' if should_trade else '✓ 不调仓'}</span></div>
+                <div class="calc-row"><span>{threshold_label}</span><span>{holding_score:.3f} × 1.5 = {threshold:.3f}</span></div>
+                <div class="calc-row"><span>{top_score:.3f} {'>' if should_trade else '<'} {threshold:.3f} → {'满足' if should_trade else '不满足'}调仓条件</span><span>{'✓ 已持有目标' if executed_switch else ('✓ 调仓' if should_trade else '✓ 不调仓')}</span></div>
             </div>"""
+
+    last_friday = get_last_friday()
+    if week_date and week_date < last_friday:
+        stale_notice = f'            <div class="header-update" style="color:#e65100;">⚠️ 最近周五（{last_friday}）尚未评分，以下为 {week_date} 存档</div>'
+    else:
+        stale_notice = ''
 
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -626,13 +671,14 @@ def generate_html(etf_data=None):
         <div class="header">
             <div class="header-title">周五盘后打分 | 下周一收盘前10分钟买卖 | 1.5倍阈值</div>
             <div class="header-subtitle">回测: 16.36x | 47.50% | -26.65%回撤 | 夏普1.57 | 99次 | 54.1%</div>
-            <div class="header-update">排名更新: {update_date} {datetime.now().strftime('%H:%M:%S')}</div>
+            <div class="header-update">评分日期: {week_date} · 页面生成: {datetime.now().strftime('%Y-%m-%d %H:%M')}</div>
+{stale_notice}
         </div>
 
         <div class="section-title">当前持仓</div>
 {holding_html}
 
-        <div class="section-title">本周评分排名</div>
+        <div class="section-title">评分排名 ({week_date})</div>
         <table class="rank-table">
             <thead>
                 <tr><th style="width:50px">排名</th><th>ETF</th><th style="width:90px;text-align:right">周涨跌</th><th style="width:90px;text-align:right">得分</th></tr>
@@ -1081,12 +1127,15 @@ def git_push():
             print("⚠️ 没有变更需要提交")
             return True
 
-        subprocess.run(['git', 'add', 'index.html', 'trades.html', 'history.html'], check=True)
+        subprocess.run(['git', 'add', 'index.html', 'trades.html', 'history.html', 'update_scores.py'], check=True)
         subprocess.run(['git', 'add',
                         'data/weekly_scores.json',
                         'data/trades.json',
                         'data/positions.json',
                         'data/pnl_history.json'], check=True)
+        if subprocess.run(['git', 'diff', '--cached', '--quiet']).returncode == 0:
+            print("⚠️ 无数据变更需要提交")
+            return True
         today = datetime.now().strftime('%Y-%m-%d')
         subprocess.run(['git', 'commit', '-m', f'Update: {today} ETF data'], check=True)
         subprocess.run(['git', 'push', 'origin', 'main'], check=True)
@@ -1139,23 +1188,52 @@ def main():
     print("\n🔍 正在与回测脚本进行评分验算...")
     verify_scores_with_backtest(factors, etf_data)
 
-    # Step 3: 更新weekly_scores.json（双闸门：打分窗口 + 账本新鲜度）
+    # Step 3: 更新weekly_scores.json
+    # 两条写入口：①打分窗口内（周五15:00后/周六/周日）直接写 ②窗口外若最近周五缺记录，
+    # 用截至该周五收盘的行情截面安全补算（不掺入周五之后的行情，不会篡改已存在的周记录）
     positions_file = os.path.join(DATA_DIR, 'positions.json')
     scores_file = os.path.join(DATA_DIR, 'weekly_scores.json')
 
+    friday_date = get_last_friday()
+    data_latest = latest_data_date(etf_data)
     scoring_ok = is_scoring_window()
+    ledger_fresh, last_trade, pos_updated = check_ledger_freshness(positions_file)
+
+    write_mode = None
     if not scoring_ok:
         print(f"\n🔒 今天不在打分窗口（仅周五15:00后/周六/周日可写入周评分）")
-        print(f"   本次排名仅供参考，不写入 weekly_scores.json，历史记录保持不变")
+        if has_week_record(scores_file, friday_date):
+            print(f"   {friday_date} 周评分已存在，本次排名仅供参考，历史记录保持不变")
+        elif data_latest >= friday_date:
+            write_mode = 'backfill'
+        else:
+            print(f"   最近周五 {friday_date} 的行情尚未拿到（最新数据 {data_latest}），无法补评分")
+    elif data_latest < friday_date:
+        print(f"\n⏳ 周五（{friday_date}）行情尚未发布（最新数据 {data_latest}），本次不写入周评分")
+    else:
+        write_mode = 'window'
 
-    ledger_fresh, last_trade, pos_updated = check_ledger_freshness(positions_file)
-    if scoring_ok and not ledger_fresh:
+    if not ledger_fresh:
         print(f"\n⚠️ 账本疑似未同步：最新交易 {last_trade}，但 positions.json 最后更新于 {pos_updated}")
         print(f"   请先核对成交记录并更新 positions.json，再重新运行。本次不写入周评分。")
+        write_mode = None
 
-    if scoring_ok and ledger_fresh:
+    if write_mode == 'window':
         week_data = update_weekly_scores(factors, sorted_etfs, positions_file)
+    elif write_mode == 'backfill':
+        print(f"\n🩹 非打分窗口，但最近周五 {friday_date} 尚无评分：用截至 {friday_date} 收盘的行情截面补算")
+        cut_data = truncate_etf_data(etf_data, friday_date)
+        if len(cut_data) < 4:
+            print(f"   ⚠️ 截至 {friday_date} 的数据不足（{len(cut_data)}/4），跳过补评分")
+            week_data = None
+        else:
+            cut_factors = zscore_normalize(calc_all_factors(cut_data))
+            cut_sorted = sorted(cut_factors.items(), key=lambda x: x[1]['total_score'], reverse=True)
+            week_data = update_weekly_scores(cut_factors, cut_sorted, positions_file)
     else:
+        week_data = None
+
+    if week_data is None:
         # 只读模式：沿用已存档的最近一周信号做展示
         with open(scores_file, 'r', encoding='utf-8') as f:
             stored = json.load(f)
