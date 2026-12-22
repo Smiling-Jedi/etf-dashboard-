@@ -586,7 +586,7 @@ def generate_html(etf_data=None):
         signal_detail = f"已按 {week_date} 信号持有 <strong>{current_pos.get('name', '-')}</strong><br>等待下周评分"
     else:
         signal_action, signal_text = "signal-hold", "HOLD"
-        signal_detail = f"继续持有 <strong>{current_pos.get('name', '-')}<br>下周一无操作"
+        signal_detail = f"继续持有 <strong>{current_pos.get('name', '-')}</strong><br>下周一无操作"
 
     # 调仓已执行时，当前持仓就是新的第1名，得分要按第1名显示，不能再展示旧持仓的得分
     display_holding_score = top_score if executed_switch else holding_score
