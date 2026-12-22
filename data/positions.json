@@ -1,21 +1,21 @@
 {
   "metadata": {
     "created_at": "2026-04-03",
-    "last_updated": "2026-12-07",
+    "last_updated": "2026-12-08",
     "version": "1.0"
   },
   "current": {
     "code": "159949",
     "name": "创业板50ETF华安",
-    "total_shares": 120000,
-    "avg_cost": 1.0211,
-    "total_cost": 122532.0,
-    "total_fees": 36.76,
-    "total_invested": 122568.76,
+    "total_shares": 240000,
+    "avg_cost": 1.01805,
+    "total_cost": 244332.0,
+    "total_fees": 73.3,
+    "total_invested": 244405.3,
     "first_buy_date": "2026-12-07",
-    "last_buy_date": "2026-12-07",
+    "last_buy_date": "2026-12-08",
     "holding_days": 0,
-    "note": "12-07招商截图基线新买;策略B"
+    "note": "12-07买入120000@1.0211 + 12-08加仓120000@1.0150（Jedi 12-22告知）；策略B"
   },
   "history": [
     {
@@ -119,6 +119,14 @@
       "avg_cost": 1.2084,
       "total_cost": 120840.0,
       "note": "12-07招商截图对账,摊薄成本"
+    },
+    {
+      "date": "2026-12-08",
+      "code": "159949",
+      "total_shares": 240000,
+      "avg_cost": 1.01805,
+      "total_cost": 244332.0,
+      "note": "12-08 加仓120000份@1.0150，摊薄成本"
     }
   ]
 }
