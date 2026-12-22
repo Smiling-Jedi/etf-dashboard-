@@ -8,7 +8,7 @@
     "code": "159949",
     "name": "创业板50ETF华安",
     "total_shares": 240000,
-    "avg_cost": 1.01805,
+    "avg_cost": 1.0181,
     "total_cost": 244332.0,
     "total_fees": 73.3,
     "total_invested": 244405.3,
@@ -124,7 +124,7 @@
       "date": "2026-12-08",
       "code": "159949",
       "total_shares": 240000,
-      "avg_cost": 1.01805,
+      "avg_cost": 1.0181,
       "total_cost": 244332.0,
       "note": "12-08 加仓120000份@1.0150，摊薄成本"
     }
